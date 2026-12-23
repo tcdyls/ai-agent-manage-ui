@@ -1,0 +1,80 @@
+.monitor-center, .mc-confirm {
+  border:0; padding:0; background:white; color:var(--ink); overflow-wrap:anywhere;
+  box-shadow:0 18px 80px #17191629,0 3px 16px #1719160d; --mc-pad:22px;
+}
+.monitor-center::backdrop, .mc-confirm::backdrop { background:#1a1d1b40; backdrop-filter:blur(3px) }
+.monitor-center { width:min(760px,100vw); max-width:100vw; height:100dvh; max-height:100dvh; margin:0 0 0 auto; border-radius:18px 0 0 18px }
+.monitor-center[open], .monitor-rule-form, .monitor-sample-form { display:flex; flex-direction:column }
+.monitor-rule-form, .monitor-sample-form { flex:1; min-height:0 }
+.monitor-center header, .monitor-center footer, .mc-confirm footer, .monitor-center nav,
+.monitor-filters, .mc-actions, .mc-stats { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.monitor-center header { padding:14px var(--mc-pad); border-bottom:1px solid var(--line) }
+.monitor-center header h2 { margin-right:auto }
+.monitor-center footer, .mc-confirm footer { padding:14px var(--mc-pad); justify-content:flex-end; border-top:1px solid var(--line) }
+.monitor-center footer span { font-size:13px; color:var(--sub) }
+.monitor-center footer span:first-child { margin-right:auto }
+.monitor-center nav { padding:16px var(--mc-pad) 0 }
+.monitor-center nav button { padding:7px 13px; color:var(--sub) }
+.monitor-center nav button:hover { background:var(--tint) }
+.monitor-center nav button[aria-pressed=true] { background:var(--peach); color:var(--deep); font-weight:600 }
+.monitor-filters { padding:14px var(--mc-pad); border-bottom:1px solid var(--line) }
+.monitor-filters .field { flex:1; min-width:105px; width:0; font-size:13px; height:37px }
+.monitor-filters .field:first-child { flex:1.4 }
+.mc-stats { padding:12px var(--mc-pad); color:var(--sub); font-size:13px; gap:18px; background:var(--tint) }
+.mc-scroll { flex:1; min-height:min(150px,30dvh); overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; padding:var(--mc-pad) }
+.mc-list { padding-block:0 }
+.mc-list button { width:100%; text-align:left; justify-content:flex-start; border-radius:0; padding:17px 5px; gap:12px; border-bottom:1px solid var(--line); color:var(--sub) }
+.mc-list button:hover { background:var(--tint) }
+.mc-list button > span:first-child { min-width:0; flex:1 }
+.mc-list strong { color:var(--ink) }
+.mc-list small { margin-top:4px }
+.mc-list .mc-value { width:88px; text-align:right; color:var(--ink) }
+.mc-blank { text-align:center; color:var(--muted); padding:44px 0 }
+.mc-tag { font-size:12px; padding:3px 8px; border-radius:7px; background:#f1f1ee; color:#64655e; white-space:nowrap }
+.mc-tag[data-state=WARNING] { background:#fff1d9; color:#935208 }
+.mc-tag[data-state=CRITICAL] { background:#fce6e3; color:#ae3323 }
+.mc-tag[data-state=RECOVERED], .mc-tag[data-state=NORMAL] { background:#e9f8f0; color:var(--green) }
+.mc-tag[data-state=STALE] { background:#f1edfc; color:var(--lav) }
+.monitor-center small { display:block; font-size:12px; color:var(--muted); line-height:1.7 }
+.monitor-center .mc-link { color:var(--deep); gap:5px; padding:3px 0; font-size:13px; text-align:left }
+.monitor-center .mc-link:hover { text-decoration:underline }
+.monitor-center .mc-remove { color:#ad3726 }
+.mc-detail > * + * { margin-top:17px }
+.mc-detail h2 { margin:4px 0; font-size:21px }
+.mc-card { border:1px solid var(--line); border-radius:14px; padding:16px 18px; line-height:1.75 }
+.mc-card > * + *, .mc-recommendation > * + * { margin-top:7px }
+.mc-card p { color:var(--sub); white-space:pre-wrap; font-size:13px }
+.mc-card p b { font-size:19px; color:var(--ink) }
+.mc-card pre { margin-bottom:0; background:var(--tint); overflow-wrap:anywhere; white-space:pre-wrap; border-radius:8px; padding:10px; font-size:12px }
+.mc-advice h3 + span { margin-right:auto }
+.mc-recommendation { padding:12px; background:#f3f9f5; border-radius:10px }
+.mc-fields, .mc-thresholds { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-content:start }
+.mc-thresholds { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.mc-fields label { display:block; font-size:13px; font-weight:600 }
+.mc-fields .field { display:block; width:100%; margin-top:6px; font-weight:400; font-size:14px }
+.mc-fields textarea { resize:vertical; min-height:70px; line-height:1.6 }
+.mc-full { grid-column:1 / -1 }
+.mc-fields .mc-check { display:flex; align-items:center; gap:8px; font-weight:400 }
+.mc-check input { margin:0; width:16px; height:16px; flex:none; accent-color:var(--accent) }
+.mc-check + small, .mc-thresholds + small { margin-top:-8px }
+.mc-hint, .mc-error { background:var(--tint); color:var(--sub); padding:11px 13px; border-radius:10px; font-size:13px; line-height:1.75 }
+.mc-error { background:#fff2eb; color:#98391f; margin:10px var(--mc-pad) }
+.mc-confirm { width:min(420px,92vw); margin:auto; border-radius:17px; padding:22px }
+.mc-confirm p { margin:14px 0; color:var(--sub); line-height:1.75 }
+.mc-confirm footer { border:0; padding:10px 0 0 }
+@media(max-width:620px) {
+  .monitor-center { --mc-pad:15px; border-radius:0 }
+  .monitor-center header, .monitor-center nav, .monitor-center footer { gap:4px }
+  .monitor-center nav button { font-size:13px; padding:7px 10px }
+  .monitor-center .btn { font-size:12px; padding:0 10px }
+  .monitor-filters .field { min-width:113px }
+  .mc-stats { gap:8px; font-size:12px }
+  .mc-list button { flex-wrap:wrap; gap:8px }
+  .mc-list button > span:first-child { flex:0 0 100% }
+  .mc-list button svg { margin-left:auto }
+  .mc-list .mc-value { width:auto }
+  .mc-fields { grid-template-columns:minmax(0,1fr) }
+  .mc-thresholds, .mc-actions { gap:6px }
+  .mc-fields .field { padding-inline:7px }
+  .mc-card { padding:12px }
+}

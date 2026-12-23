@@ -1,0 +1,26 @@
+.ct-dialog { width:min(640px,calc(100vw - 24px)) }
+.ct-dialog .ap-actions { margin-bottom:0 }
+.ct-dialog ol.ap-content { padding-left:36px }
+.ct-dialog form { font-size:13px }
+.ct-dialog form h3 { margin:16px 0 7px; font-size:13px }
+.ct-dialog textarea { display:block; width:100%; margin-top:5px; resize:vertical; min-height:70px }
+.ct-dialog .delivery { border:1px solid var(--line); padding:5px; border-radius:9px; margin-bottom:10px }
+.ct-option { display:flex; gap:9px; align-items:flex-start; padding:10px 8px; cursor:pointer; border-radius:9px }
+.ct-option input { flex:none; accent-color:var(--accent); width:16px; height:16px; margin:3px 0 0 }
+.ct-option span { min-width:0 }
+.ct-option small { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; color:var(--sub) }
+.ct-option:hover { background:var(--tint) }
+.ct-option:has(input:checked) { background:var(--peach) }
+.ct-option.unavailable { cursor:default }
+.ct-option.unavailable small { color:#a33221 }
+.ct-record { border:1px solid var(--line); border-radius:12px; margin:10px 0; padding:14px }
+.ct-record[aria-current="true"] { border-color:var(--accent); background:#fff9f5 }
+.ct-record .ap-line strong { margin-right:auto }
+.ct-record details { color:var(--sub); font-size:12px; margin-top:10px }
+.ct-record summary { cursor:pointer }
+.ct-instruction { white-space:pre-wrap; max-height:160px; overflow:auto }
+@media (max-width:580px) {
+  .ct-dialog { width:calc(100vw - 16px) }
+  .ct-record { padding:12px }
+  .ct-dialog .ap-actions .btn { padding:0 6px }
+}

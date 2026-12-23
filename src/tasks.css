@@ -1,0 +1,145 @@
+/* 工作台和看板共用同一套任务状态色。 */
+[data-task-status] { --task-tone:#676963; --task-tint:#f0f1ed }
+[data-task-status="QUEUED"] { --task-tone:#6b5db5; --task-tint:#f1edfc }
+[data-task-status="RUNNING"], [data-task-status="SAVING"] { --task-tone:#3867c3; --task-tint:#eaf1ff }
+[data-task-status="COMPLETED"] { --task-tone:#16765a; --task-tint:#e5f6ed }
+[data-task-status="PENDING_REVIEW"], [data-task-status="WAITING_APPROVAL"] { --task-tone:#945800; --task-tint:#fff3d9 }
+[data-task-status="FAILED"] { --task-tone:#b23a2a; --task-tint:#ffede8 }
+.tk-clip { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.tk-tip, .tk-error { color:var(--muted); font-size:12px; overflow-wrap:anywhere; margin:6px 0 0 }
+.tk-error { color:#ad3b26; font-size:13px }
+.tb-scroll, .td-body {
+  min-width:0; min-height:0; height:100%; width:100%; overflow:auto;
+  overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#dedfd9 transparent;
+}
+
+/* 可用宽度还会随左侧栏切换，依据容器宽度切换列数。 */
+.tb-scroll { background:var(--tint); container-type:inline-size }
+.tb-body { width:min(100%,1530px); margin:0 auto; padding:clamp(22px,4vh,46px) clamp(18px,4vw,72px) 42px }
+.tb-tools, .tb-agents, .tb-pagination, .tb-lanes h2, .tb-owner, .tb-footer, .tb-keyword {
+  display:flex; align-items:center; gap:10px;
+}
+.tb-tools h1 { font-size:27px; letter-spacing:-.5px }
+.tb-tools .primary, .tb-owner time, .tb-drawer .icon-btn { margin-left:auto }
+.tb-agents { margin:18px 0 12px; padding:3px 0 6px; overflow-x:auto; scrollbar-width:thin }
+.tb-agents button {
+  flex:none; max-width:210px; gap:7px; border:1px solid var(--line); padding:0 14px 0 7px;
+  height:36px; border-radius:20px; background:white; color:#545650; font-size:13px;
+}
+.tb-agents button:first-child { padding-left:14px }
+.tb-agents button[aria-pressed="true"] { background:#2d2e29; border-color:#2d2e29; color:white }
+.tb-agents button:hover { border-color:#858781 }
+.tb-keyword, .tb-fields select, .tb-fields input {
+  font-size:13px; border:1px solid #dedfdb; border-radius:9px; background:white; height:36px;
+  min-width:0; color:var(--ink); padding:0 11px;
+}
+.tb-keyword { gap:8px; flex:1; max-width:350px; color:var(--muted) }
+.tb-keyword input {
+  min-width:0; color:var(--ink); width:100%; padding:0; background:none; border:none; outline:none;
+}
+.tb-keyword:focus-within, .td-body textarea:focus { border-color:#bc957d; box-shadow:0 0 0 3px var(--peach) }
+.tb-tools .btn[aria-expanded="true"] { color:var(--deep); border-color:#edcabc; background:var(--peach) }
+.tb-clear { color:var(--deep); font-size:13px; padding:4px }
+.tb-options { margin-top:12px; background:white; padding:16px; border:1px solid var(--line); border-radius:14px }
+.tb-fields { display:grid; gap:13px; grid-template-columns:minmax(150px,360px) 155px 155px }
+.tb-fields label { display:grid; gap:5px; font-size:12px; color:var(--muted); min-width:0 }
+.tb-fields select, .tb-fields input { width:100% }
+.tb-statuses { display:flex; flex-wrap:wrap; gap:10px 20px; margin-top:16px }
+.tb-statuses label, .td-review label { display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:13px }
+.tb-statuses input, .td-review input { margin:0; accent-color:var(--accent) }
+.tb-pagination { margin:11px 0 8px; font-size:12px; min-height:32px; color:var(--muted) }
+.tb-pagination span:first-child { margin-right:auto }
+.tb-lanes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(14px,1.7vw,28px) }
+.tb-lanes h2 { font-size:14px; padding:0 2px; gap:9px }
+.tb-lanes h2 i { width:9px; height:9px; border-radius:50% }
+.tb-lanes h2 span {
+  color:#696b65; font-size:12px; line-height:20px; min-width:22px; text-align:center;
+  background:#eaeae5; border-radius:7px; padding-inline:4px; font-weight:500;
+}
+.tb-tile {
+  display:flex; flex-direction:column; align-items:stretch; gap:14px; width:100%; padding:18px;
+  text-align:left; background:#fff; border-radius:17px; border:1px solid #e5e6e0;
+  box-shadow:0 2px 5px #25261704; margin-top:14px; font-size:13px;
+}
+.tb-tile:hover { border-color:#cccdc5; box-shadow:0 5px 20px #35362d0d }
+.tb-owner time { flex:none; font-size:12px; color:var(--muted) }
+.tb-title, .tb-sub, .tb-summary {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere;
+}
+.tb-title { font-size:16px; line-height:1.5; -webkit-line-clamp:3 }
+.tb-sub { margin-top:5px; color:var(--muted); -webkit-line-clamp:1 }
+.tb-summary { margin-top:6px; color:var(--sub) }
+.tb-footer { justify-content:space-between; border-top:1px solid #efefed; padding-top:13px; color:var(--task-tone) }
+.tb-empty {
+  padding:46px 10px; margin-top:14px; text-align:center; border:1px dashed #d9dad1;
+  border-radius:16px; color:var(--muted); font-size:13px;
+}
+.tb-drawer {
+  margin:0 0 0 auto; border:none; padding:0; width:min(430px,100%); max-width:none;
+  height:100dvh; max-height:none; color:var(--ink); outline:none; box-shadow:-8px 0 48px #282c231f;
+}
+.tb-drawer::backdrop { background:#191d193d }
+.tb-drawer-content { height:100%; display:flex; flex-direction:column }
+.tb-drawer-content > .tb-tools { padding:13px 18px; border-bottom:1px solid var(--line) }
+.tb-feedback { margin:0; padding:9px 18px; background:var(--tint); font-size:13px; overflow-wrap:anywhere }
+.tb-drawer-content .td-body { flex:1 }
+.workspace:has(.tb-drawer[open]) > .toast { display:none }
+
+.td-body { background:#fdfdfc; padding:18px clamp(17px,1.7vw,29px) 34px; font-size:13px }
+.td-head, .td-owner, .td-actions, .td-body h3 { display:flex; align-items:center; gap:8px }
+.td-head, .td-owner { justify-content:space-between }
+.td-owner strong { min-width:0; font-size:14px }
+.td-body section { margin-top:17px; overflow-wrap:anywhere }
+.td-body section + section { border-top:1px solid var(--line); padding-top:17px }
+.td-head h2 { font-size:16px }
+.td-body h3 { font-size:14px; margin-bottom:10px }
+.td-body h3 svg { color:var(--muted) }
+.td-badge { color:var(--task-tone); background:var(--task-tint); border-radius:7px; font-size:12px; padding:3px 8px; flex:none }
+.td-times { display:grid; grid-template-columns:auto 1fr; gap:7px 8px; margin:14px 0 0; font-size:12px }
+.td-times dt { color:var(--muted) }
+.td-times dd { text-align:right; margin:0; font-variant-numeric:tabular-nums }
+.td-text { white-space:pre-wrap; font-size:13px; line-height:1.8; color:var(--sub) }
+.td-hint { color:#85540c; background:#fff4dd; border-radius:9px; font-size:12px; padding:10px; margin-top:11px }
+.td-body textarea {
+  display:block; margin:10px 0; width:100%; padding:9px 10px; font-size:13px; resize:vertical; min-height:68px;
+  outline:none; border:1px solid #dedfdb; border-radius:9px; background:white;
+}
+.td-body textarea:disabled { background:var(--tint); color:var(--sub) }
+.td-actions { margin-top:10px; flex-wrap:wrap }
+.tb-origin { display:inline-block; margin-right:6px; color:var(--lav); font-weight:500 }
+.td-actions .tk-tip { margin:0 0 0 auto }
+.td-body .btn { padding-inline:12px; height:33px; font-size:13px }
+.td-review label { margin:12px 15px 12px 0 }
+.td-review .btn { display:flex }
+.td-checkpoint summary,.cp-heading,.cp-item { display:flex; align-items:center; gap:8px }
+.td-checkpoint summary { font-size:14px; font-weight:600; cursor:pointer; list-style:none }
+.td-checkpoint summary svg,.td-checkpoint small { color:var(--muted) }
+.td-checkpoint summary svg:last-child { margin-left:auto }
+.td-checkpoint[open] summary svg:last-child { transform:rotate(180deg) }
+.td-checkpoint summary small { color:var(--lav); font-weight:500 }
+.cp-heading { margin-top:12px; flex-wrap:wrap }
+.cp-heading small { margin-left:auto; font-variant-numeric:tabular-nums }
+.cp-heading .icon-btn { color:var(--deep); background:var(--peach); margin-left:0 }
+.td-checkpoint textarea { margin:2px 0; min-width:0 }
+.cp-item { margin-top:6px }
+.cp-item textarea { min-height:54px }
+.cp-source { display:block; font-size:11px; margin-top:3px }
+
+@container (max-width:880px) {
+  .tb-body { padding-inline:19px }
+  .tb-tile { padding:13px }
+  .tb-owner { gap:5px }
+}
+@container (max-width:750px) {
+  .tb-body { padding:19px 15px 40px }
+  .tb-tools h1 { font-size:23px }
+  .tb-lanes { grid-template-columns:minmax(0,1fr); gap:24px }
+  .tb-tile { padding:16px }
+  .tb-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px }
+  .tb-fields label:first-child { grid-column:1/-1 }
+  .tb-options { padding:12px }
+  .tb-fields input { padding-inline:4px; font-size:12px }
+  .tb-statuses { gap:10px 14px }
+  .tb-pagination { gap:5px }
+  .tb-empty { padding:20px }
+}

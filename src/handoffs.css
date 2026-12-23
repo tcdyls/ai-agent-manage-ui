@@ -1,0 +1,17 @@
+.ho-dialog .ap-filters { grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:16px }
+.ho-dialog .ap-actions { margin-bottom:0 }
+.ho-route { display:flex; align-items:center; gap:14px; font-size:17px }
+.ho-route svg { color:var(--deep) }
+.ho-route strong { min-width:0 }
+.ho-form > label { display:grid; gap:6px; font-size:13px; margin-top:14px }
+.ho-form textarea { resize:vertical; min-height:68px }
+.ho-form .field { width:100% }
+.ho-form small { color:var(--muted) }
+.ho-form h3 { margin:14px 0 6px; font-size:13px; font-weight:500 }
+.ho-form .delivery { padding:6px; margin-bottom:12px; border:1px solid var(--line); border-radius:10px }
+@media (max-width:580px) {
+  .ho-dialog .ap-filters { grid-template-columns:minmax(0,1fr) }
+  .ho-route { gap:8px; font-size:15px }
+  .ho-dialog .ap-actions .btn { padding:0 8px }
+  .ho-dialog .ap-actions .btn:only-child { grid-column:1/-1 }
+}
