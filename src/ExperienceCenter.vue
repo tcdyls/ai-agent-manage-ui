@@ -220,7 +220,7 @@ function sourceAdvice() {
     <p v-if="error" class="exp-warning" role="alert">{{ error }} 请刷新经验后重试。</p>
     <p v-if="notice" class="exp-notice" role="status">{{ notice }}</p>
     <div v-if="!taskId" class="exp-scroll" :aria-busy="loading">
-      <p class="exp-hint">仅已确认的经验可供本智能体后续任务参考。监控经验只用于相同规则及版本的分析。</p>
+      <p class="exp-hint">仅已确认的经验可供本智能体后续任务参考。<template v-if="store.p5">普通经验按项目隔离，交接和续接只参考无项目经验。</template>监控经验只用于相同规则及版本的分析。</p>
       <p v-if="!list?.items.length" class="exp-empty">{{ loading ? '正在加载…' : error ? '暂时无法显示经验' : '暂无符合条件的经验' }}</p>
       <button v-for="entry in list?.items" :key="entry.id" class="exp-row" :data-experience-id="entry.id" @click="navigate(entry.sourceTaskId, page)">
         <span>
@@ -240,6 +240,7 @@ function sourceAdvice() {
     <template v-else-if="detail">
       <div class="exp-scroll">
         <h3>{{ detail.task.goal }}</h3>
+        <p v-if="store.p5 && detail.task.sourceType !== 'MONITOR'">适用范围　{{ detail.task.projectName || (detail.task.projectId ? '原项目' : '无项目') }}</p>
         <div class="exp-links">
           <button :disabled="busy" @click="sourceTask">查看来源任务<ExternalLink :size="13" /></button>
           <button v-if="detail.advice" :disabled="busy" @click="sourceAdvice">查看策略建议<ExternalLink :size="13" /></button>

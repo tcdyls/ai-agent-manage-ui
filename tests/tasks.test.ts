@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { duration, taskActions, taskLanes, taskOutput, taskQuery, type TaskFilters } from '../src/tasks'
+import { duration, taskActions, taskLanes, taskOutput, taskQuery, taskStatusText, type TaskFilters } from '../src/tasks'
 import type { TaskStatus, TaskSummary } from '../src/types'
 
 describe('任务看板筛选', () => {
   const empty: TaskFilters = {
     agentId: '', conversationId: '', keyword: '', status: [], startDate: '', endDate: '',
   }
+
+  it('项目操作执行与平台文件保存使用不同的提示', () => {
+    expect(taskStatusText({ status: 'SAVING', projectId: 'p', deliveryType: 'TEXT' })).toBe('执行中')
+    expect(taskStatusText({ status: 'SAVING', projectId: 'p', deliveryType: 'TEXT_FILE' })).toBe('保存中')
+    expect(taskStatusText({ status: 'WAITING_APPROVAL', projectId: 'p', deliveryType: 'TEXT' })).toBe('待审批')
+  })
 
   it('无条件时不传空枚举或分页字段', () => {
     expect(taskQuery(empty).size).toBe(0)

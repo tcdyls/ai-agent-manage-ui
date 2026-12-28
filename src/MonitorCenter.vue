@@ -4,6 +4,8 @@ import { Activity, ArrowLeft, ChevronLeft, ChevronRight, Plus, RefreshCw, X } fr
 import MonitorRuleForm from './MonitorRuleForm.vue'
 import MonitorSample from './MonitorSample.vue'
 import MonitorDetailPanel from './MonitorDetail.vue'
+import { modelName, useDerivedModel } from './models'
+import ModelVerify from './ModelVerify.vue'
 import { ApiError } from './api'
 import { refreshMonitors, refreshNotifications, store } from './store'
 import {
@@ -41,6 +43,8 @@ const labels = computed(() => Object.fromEntries(store.agents.map(a => [
   a.id, store.agents.some(b => a.id !== b.id && a.name === b.name) ? a.name + ' · ' + a.id.slice(0, 6) : a.name,
 ])))
 const owner = computed(() => target.value && agents.value[target.value.agentId])
+const { effective: targetModel, issue: modelIssue } = useDerivedModel(() =>
+  action.value === 'analyze' ? target.value?.agentId : undefined)
 const sameRisk = computed(() => owner.value?.enabled && detail.value &&
   pendingEventId.value === detail.value.event?.id && currentRisk(detail.value, now.value))
 const title = computed(() => ({
@@ -221,7 +225,7 @@ function ask(type: 'delete' | 'analyze') {
 }
 async function operate(type: 'pause' | 'enable' | 'disable' | 'delete' | 'analyze') {
   const data = detail.value
-  if (!data || busy.value) return
+  if (!data || busy.value || (type === 'analyze' && modelIssue.value)) return
   busy.value = true
   error.value = note.value = ''
   confirm.value?.close()
@@ -363,14 +367,19 @@ function recordExperience(id: string) {
       @remove="ask('delete')" @analyze="ask('analyze')" @task="linkedTask" @experience="recordExperience" />
     <p v-else-if="loading" class="mc-blank">正在加载…</p>
   </dialog>
-  <dialog ref="confirm" class="mc-confirm" :aria-label="action === 'delete' ? '删除规则' : '手动分析'">
+  <dialog ref="confirm" class="mc-confirm" :aria-label="action === 'delete' ? '删除规则' : '手动分析'" @close="action = undefined">
     <h2>{{ action === 'delete' ? '删除监控规则？' : '分析当前风险？' }}</h2>
     <p v-if="action === 'delete'">删除「{{ detail?.rule.name }}」后，不再接收读数，相关事件、建议和通知会一并隐藏。</p>
     <p v-else>将使用所属智能体的独立会话分析事件 {{ pendingEventId }}，可能消耗套餐额度。若已有等待中、生成中或有效的建议，会复用已有记录。系统不会执行建议。</p>
+    <template v-if="action === 'analyze'">
+      <p v-if="modelIssue" role="alert">{{ modelIssue }}</p>
+      <p v-if="targetModel">所用模型　{{ modelName(targetModel.model) }}{{ targetModel.reasoningEffort ? ' · ' + targetModel.reasoningEffort : '' }}</p>
+      <ModelVerify :model="targetModel?.model" :effort="targetModel?.reasoningEffort" />
+    </template>
     <footer>
       <button class="btn" autofocus @click="confirm?.close()">取消</button>
       <button v-if="action === 'delete'" class="btn danger" :disabled="busy" @click="operate('delete')">确认删除</button>
-      <button v-else class="btn primary" :disabled="busy || loading || !!error || !sameRisk" @click="operate('analyze')">确认分析</button>
+      <button v-else class="btn primary" :disabled="busy || loading || !!error || !sameRisk || !!modelIssue" @click="operate('analyze')">确认分析</button>
     </footer>
   </dialog>
 </template>

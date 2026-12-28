@@ -3,12 +3,17 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { ClipboardCheck, FileText, ListChecks, RefreshCw, Square, TextQuote } from 'lucide-vue-next'
 import Artifact from './Artifact.vue'
 import TaskCheckpoint from './TaskCheckpoint.vue'
+import TaskSteps from './TaskSteps.vue'
+import TaskSkills from './TaskSkills.vue'
+import ModelVerify from './ModelVerify.vue'
+import { modelName, sourceNames } from './models'
 import { canContinue } from './checkpoints'
 import { deliveryLabels, isFile } from './delivery'
 import { api } from './api'
 import { notify, store } from './store'
 import { outputFor } from './streams'
-import { duration, queueReason, sourceLabel, taskActions, taskLabel, taskOutput, taskTime } from './tasks'
+import { duration, queueReason, skillFailures, sourceLabel, takeNewTask, taskActions, taskOutput, taskStatusText,
+  taskTime, unverifiedSkill } from './tasks'
 import type { Task, TaskLink, TaskPage, TaskResult } from './types'
 import './tasks.css'
 
@@ -29,6 +34,9 @@ const instruction = ref('')
 const review = ref<'COMPLETED' | 'INTERRUPTED'>()
 const pending = ref('')
 const checkpoint = ref<InstanceType<typeof TaskCheckpoint>>()
+const skillUsage = ref<InstanceType<typeof TaskSkills>>()
+const steps = ref<InstanceType<typeof TaskSteps>>()
+const incoming = shallowRef<ReturnType<typeof takeNewTask>>()
 const enabled = computed(() => !!store.agents.find(agent => agent.id === props.agentId)?.enabled)
 const continuationId = computed(() => task.value?.sourceType === 'USER' ? task.value.sourceId || undefined : undefined)
 
@@ -49,8 +57,37 @@ const actions = computed(() => task.value && taskActions(task.value, !readOnly.v
 const approvalId = computed(() => task.value?.approvalId ?? result.value?.approvalId)
 const artifactId = computed(() => task.value?.artifactId ?? result.value?.artifactId)
 const file = computed(() => !!task.value && isFile(task.value))
+const reviewBlock = computed(() => {
+  if (task.value?.status !== 'PENDING_REVIEW' || file.value) return ''
+  const checked = steps.value?.checkedSteps
+  if (unverifiedSkill(task.value.errorCode, checked ?? [])) {
+    return '技能操作结果尚未核验。请核对实际文件或执行记录，本任务只能标为已中断。'
+  }
+  if (store.p7 !== false && (!checked || (approvalId.value && !checked.some(step => step.approvalId === approvalId.value)))) {
+    return '尚未核实关联操作，暂不能标为已完成。请刷新任务详情后核对。'
+  }
+  return ''
+})
+const completedAllowed = computed(() => !file.value && !reviewBlock.value)
+watch(completedAllowed, allowed => { if (!allowed && review.value === 'COMPLETED') review.value = undefined })
+// 文本任务的审批可以是项目操作、技能建议或脚本。项目绑定不能用来推断具体审批类型。
+const textApproval = computed(() => !file.value && !!approvalId.value && (!!store.p7 || !!task.value?.projectId))
+const manualCommand = computed(() => store.p6 && task.value?.projectId && textApproval.value && task.value?.model === null)
 const deliveryError: Record<string, string> = {
-  APPROVAL_REJECTED: '已拒绝保存，模型原文仍可查看。',
+  APPROVAL_REJECTED: '已拒绝申请，模型原文仍可查看。',
+  ...skillFailures,
+  SKILL_APPROVAL_STALE: '技能审批已失效，请重新核对内容与版本。',
+  SKILL_SCRIPT_FAILED: '脚本执行失败，请查看执行日志。',
+  SKILL_SCRIPT_TIMEOUT: '脚本超时，请核对执行记录。',
+  SKILL_OUTPUT_INVALID: '脚本输出核验失败，无法下载。',
+  PROJECT_FILE_CHANGED: '目标文件已变化，请先核对外部编辑，再重新申请。',
+  PROJECT_FILE_UNAVAILABLE: '项目文件无法访问，请核对目录与权限。',
+  PROJECT_UNAVAILABLE: '项目目录不可用，请检查原目录。',
+  COMMAND_CHANGED: '程序或索引已经变化，请重新发起申请。',
+  COMMAND_FAILED: '命令执行失败，请查看审批中的执行结果。',
+  COMMAND_UNAVAILABLE: '无法使用该命令，请检查本机环境。',
+  COMMAND_TIMEOUT: '命令运行超时，请核对执行结果。',
+  COMMAND_UNCERTAIN: '命令执行结果不确定，请先核对，不要重复执行。',
   WRITE_UNCERTAIN: '写入结果不确定，请核对本机文件，不要重复保存。',
   FILE_EXISTS: '目标文件已存在，未覆盖原文件。',
   UNSAFE_PATH: '保存路径异常，未交付文件。',
@@ -69,9 +106,10 @@ async function load() {
   loading.value = true
   error.value = ''
   const agentId = props.agentId
+  incoming.value = store.p7 && !task.value ? takeNewTask(agentId, props.taskId) : undefined
   try {
     const [snapshot, full] = await Promise.all([
-      api<Task>(path.value, { agentId }),
+      incoming.value?.task ?? api<Task>(path.value, { agentId }),
       api<TaskResult>(path.value + '/result', { agentId }),
     ])
     if (current !== request) return
@@ -134,7 +172,7 @@ async function locateBlocker() {
 
 async function update(action: keyof typeof success, body?: object) {
   if (!actions.value?.[action] || pending.value || error.value) return
-  if (action === 'review' && file.value && review.value !== 'INTERRUPTED') return
+  if (action === 'review' && (!review.value || (!completedAllowed.value && review.value !== 'INTERRUPTED'))) return
   const owner = selection
   clearTimeout(poll)
   pending.value = action
@@ -166,7 +204,7 @@ async function update(action: keyof typeof success, body?: object) {
   <aside class="td-body" :aria-busy="loading">
     <header class="td-head">
       <h2>任务详情</h2>
-      <button class="icon-btn" aria-label="刷新任务详情" title="刷新任务详情" :disabled="loading || !!pending || !taskId" @click="load(); checkpoint?.load()">
+      <button class="icon-btn" aria-label="刷新任务详情" title="刷新任务详情" :disabled="loading || !!pending || !taskId" @click="load(); checkpoint?.load(); skillUsage?.load(); steps?.load()">
         <RefreshCw :size="15" />
       </button>
     </header>
@@ -178,14 +216,23 @@ async function update(action: keyof typeof success, body?: object) {
       <section>
         <div class="td-owner">
           <strong>{{ result.agentName }}</strong>
-          <span class="td-badge" :data-task-status="task.status">{{ starting ? '启动中' : taskLabel[task.status] }}</span>
+          <span class="td-badge" :data-task-status="task.status">{{ starting ? '启动中' : taskStatusText(task, !!store.p7) }}</span>
         </div>
         <p class="tk-tip" :title="task.conversationId">{{ result.conversationTitle }}</p>
         <dl class="td-times">
-          <dt>任务来源</dt><dd>{{ sourceLabel(task) || '普通对话' }}</dd>
+          <dt>任务来源</dt><dd>{{ manualCommand ? '手工命令申请' : sourceLabel(task) || '普通对话' }}</dd>
+          <template v-if="store.p5">
+            <dt>项目</dt><dd :title="task.projectId || ''">{{ task.projectName || (task.projectId ? '原项目' : '无项目') }}</dd>
+            <dt>模型</dt><dd :title="task.model || ''">{{ manualCommand ? '未调用模型' : task.model ? modelName(task.model) : '未记录' }}</dd>
+            <template v-if="!manualCommand">
+              <dt>模型来源</dt><dd>{{ sourceNames[task.modelSource || ''] || '未记录' }}</dd>
+              <dt>推理强度</dt><dd>{{ task.reasoningEffort || (task.model ? '未指定' : '未记录') }}</dd>
+              <template v-if="task.reasoningEffort || !task.model"><dt>强度来源</dt><dd>{{ sourceNames[task.reasoningEffortSource || ''] || '未记录' }}</dd></template>
+            </template>
+          </template>
           <dt>提交时间</dt><dd>{{ taskTime(task.createdAt) }}</dd>
           <dt>等待时长</dt><dd>{{ duration(task.waitingDurationMs) }}</dd>
-          <dt>模型耗时</dt><dd>{{ duration(task.durationMs) }}</dd>
+          <template v-if="!manualCommand"><dt>模型耗时</dt><dd>{{ duration(task.durationMs) }}</dd></template>
           <template v-if="task.modelFinishedAt"><dt>生成结束</dt><dd>{{ taskTime(task.modelFinishedAt) }}</dd></template>
           <template v-if="task.finishedAt"><dt>结束时间</dt><dd>{{ taskTime(task.finishedAt) }}</dd></template>
           <template v-if="task.reviewedAt"><dt>人工核对</dt><dd>{{ taskTime(task.reviewedAt) }}</dd></template>
@@ -194,6 +241,7 @@ async function update(action: keyof typeof success, body?: object) {
           {{ task.agentQueuePosition ? '队列第 ' + task.agentQueuePosition + ' 位。' : '' }}
           {{ task.sourceType === 'MONITOR' && task.restartPaused ? '原分析已失效，请根据最新读数重新判断。' : queueReason[task.queueReason || ''] || '等待调度。' }}
         </p>
+        <ModelVerify v-if="store.p5 && task.status === 'QUEUED' && task.model" :model="task.model" :effort="task.reasoningEffort" />
         <button v-if="task.status === 'QUEUED' && ['WAITING_APPROVAL', 'SAVING'].includes(task.queueReason || '')"
           class="btn" @click="locateBlocker">定位阻塞任务</button>
         <p v-if="task.status === 'INTERRUPTING'" class="td-hint">已请求中断，等待模型返回最终状态。</p>
@@ -219,7 +267,7 @@ async function update(action: keyof typeof success, body?: object) {
             @click="update('steer', { input: instruction })">追加要求</button>
         </template>
       </section>
-      <section v-if="canContinue(task) || sourceLabel(task)">
+      <section v-if="!manualCommand && (canContinue(task) || sourceLabel(task))">
         <div class="td-actions">
           <button v-if="canContinue(task)" class="btn" :disabled="!enabled || !!error"
             @click="emit('resource', { kind: 'continue', task })">在新会话继续</button>
@@ -237,7 +285,24 @@ async function update(action: keyof typeof success, body?: object) {
         <p v-if="task.status === 'COMPLETED' && !canHandoff" class="tk-tip">请启用当前智能体和至少一个接收方。</p>
         <p v-if="task.sourceType === 'MONITOR'" class="tk-tip">分析结果可能失效，请在策略建议中核对当前风险。</p>
       </section>
-      <section v-if="file">
+      <TaskSkills v-if="store.p7" :key="'skills/' + task.id" ref="skillUsage" :task="task" :initial="incoming?.skills"
+        @approval="(owner, approval, id) => emit('approval', owner, approval, id)"
+        @resource="link => emit('resource', link)" />
+      <TaskSteps v-if="(store.p7 && !file) || (store.p6 && task.projectId && task.deliveryType === 'TEXT')"
+        ref="steps" :key="task.id" :task="task" :initial="incoming?.steps"
+        @approval="(owner, approval, id) => emit('approval', owner, approval, id)"
+        @execution="(owner, id) => emit('resource', { kind: 'execution', agentId: owner, id })"
+        @skill-execution="(owner, id) => emit('resource', { kind: 'skillExecution', agentId: owner, id })"
+        @updated="value => { emit('updated', value); load() }"/>
+      <section v-if="textApproval && approvalId && (!store.p7 || steps?.latest?.approvalId !== approvalId)">
+        <h3><ClipboardCheck :size="16" />{{ store.p7 ? '操作审批' : '项目操作' }}</h3>
+        <p v-if="task.status === 'WAITING_APPROVAL'" class="td-hint">等待批准，请核对本次操作的内容和范围。</p>
+        <p v-else-if="task.status === 'SAVING'" class="td-hint">已批准，请等待保存或执行结果。</p>
+        <p v-else class="tk-tip">审批详情中可查看申请范围和执行结果。</p>
+        <button class="btn" :class="{primary: task.status === 'WAITING_APPROVAL'}"
+          @click="emit('approval', agentId, approvalId, taskId)">查看审批</button>
+      </section>
+      <section v-else-if="file">
         <h3><FileText :size="16"/>{{ deliveryLabels[task.deliveryType!] }}</h3>
         <p class="td-text">{{ task.fileName }}</p>
         <p v-if="task.status === 'WAITING_APPROVAL'" class="td-hint">待核对文件与正文。保存前需要批准当前版本。</p>
@@ -256,8 +321,8 @@ async function update(action: keyof typeof success, body?: object) {
           <p class="td-text">{{ input }}</p>
         </template>
       </section>
-      <section>
-        <h3><TextQuote :size="16" />{{ file || task.sourceType === 'MONITOR' ? '模型原文' : '任务结果' }}</h3>
+      <section v-if="!manualCommand">
+        <h3><TextQuote :size="16" />{{ file || textApproval || task.sourceType === 'MONITOR' ? '模型原文' : '任务结果' }}</h3>
         <p v-if="output" class="td-text">{{ output }}</p>
         <p v-else class="tk-tip">暂无已保存的输出</p>
         <div v-if="task.status === 'COMPLETED'" class="td-actions">
@@ -281,7 +346,9 @@ async function update(action: keyof typeof success, body?: object) {
         <h3>人工核对</h3>
         <p class="tk-tip">请核对已有输出和进度。提交后将记录最终状态，无需再次调用模型。</p>
         <p v-if="file" class="td-hint">文件任务只能核对为已中断。请先核对本机文件，系统不会重新写入。</p>
-        <label v-else><input v-model="review" type="radio" value="COMPLETED" :disabled="!!pending || !actions.review" />已完成</label>
+        <p v-if="reviewBlock" class="td-hint">{{ reviewBlock }}</p>
+        <p v-else-if="textApproval" class="td-hint">请先核对审批记录和实际结果。人工核对只记录任务结论，不会重新执行或替代输出核验。</p>
+        <label v-if="completedAllowed"><input v-model="review" type="radio" value="COMPLETED" :disabled="!!pending || !actions.review" />已完成</label>
         <label><input v-model="review" type="radio" value="INTERRUPTED" :disabled="!!pending || !actions.review" />已中断</label>
         <button class="btn primary" :disabled="!actions.review || !!pending || !review"
           @click="update('review', { result: review })">提交核对结论</button>

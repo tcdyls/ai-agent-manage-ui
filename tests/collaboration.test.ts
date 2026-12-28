@@ -12,7 +12,7 @@ describe('跨智能体任务来源', () => {
 })
 
 describe('跨模块事件恢复', () => {
-  const received = vi.fn(async (url: string) => Response.json(url.endsWith('/agents') ? [] : { pending: 0, unread: 0 }))
+  const received = vi.fn(async (url: string) => Response.json(/\/(agents|projects)$/.test(url) ? [] : { pending: 0, unread: 0 }))
   beforeEach(() => {
     vi.useFakeTimers()
     vi.stubGlobal('fetch', received)
@@ -61,6 +61,19 @@ describe('跨模块事件恢复', () => {
     await vi.advanceTimersByTimeAsync(160)
     expect(store.continuationRevision).toBe(continuationRevision + 2)
   })
+  it('项目事件合并重查，执行结果不作任务快照或批准请求重放', async () => {
+    const { projectRevision } = store
+    for (const name of ['project.created', 'project.updated', 'project.deleted']) {
+      handleEvent(name, '{"projectId":"p"}')
+    }
+    handleEvent('project.operation.finished', '{"agentId":"a","taskId":"t","approvalId":"r","status":"COMPLETED"}')
+    await vi.advanceTimersByTimeAsync(160)
+    expect(store.p5).toBe(true)
+    expect(store.projectRevision).toBe(projectRevision + 1)
+    expect(received.mock.calls.map(([url]) => new URL(url).pathname).sort()).toEqual(
+      ['/api/agents', '/api/approvals/statistics', '/api/notifications/statistics', '/api/projects'])
+    expect(store.streams).toEqual({})
+  })
   it('单条连接注册全部具名事件，重连只读刷新，不重发分析和确认', async () => {
     const names = new Set<string>()
     let source: { onopen?: () => void, onerror?: () => void } = {}
@@ -73,7 +86,13 @@ describe('跨模块事件恢复', () => {
     })
     const stop = connect()
     await vi.advanceTimersByTimeAsync(1)
-    expect(names.size).toBe(33)
+    expect(names.size).toBe(53)
+    for (const name of ['skill.changed', 'skill.preference.changed', 'task.skills.changed',
+      'skill.execution.changed', 'skill.execution.log', 'skill.cleanup.changed']) expect(names.has(name)).toBe(true)
+    for (const name of ['command.queued', 'command.started', 'command.output', 'command.completed',
+      'command.failed', 'command.cancelled', 'task.step.started', 'task.step.completed',
+      'project.changes.proposed', 'project.changes.applied']) expect(names.has(name)).toBe(true)
+    for (const name of ['project.created', 'project.updated', 'project.deleted', 'project.operation.finished']) expect(names.has(name)).toBe(true)
     for (const name of ['experience.changed', 'task.checkpoint.changed', 'continuation.created']) expect(names.has(name)).toBe(true)
     expect(names.has('handoff.updated')).toBe(true)
     expect(names.has('monitor.advice.updated')).toBe(true)

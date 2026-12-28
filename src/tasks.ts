@@ -1,3 +1,7 @@
+import { api } from './api'
+import { getSteps, type Step } from './operations'
+import { skillRevisionFor, store } from './store'
+import type { SkillScope } from './skills'
 import type { Task, TaskStatus, TaskSummary } from './types'
 
 // 同助手续接也是 USER 任务，只有关联记录 ID 能与普通对话区分。
@@ -15,6 +19,91 @@ export const taskLabel: Record<TaskStatus, string> = {
   WAITING_APPROVAL: '待审批', SAVING: '保存中',
 }
 
+// P7 无项目的文本任务也可申请执行。列表快照没有审批类型，不能据此断言脚本正在运行。
+export function taskStatusText(task: Pick<Task, 'projectId' | 'deliveryType' | 'status'>, skills = false) {
+  if (skills && task.status === 'SAVING' && task.deliveryType === 'TEXT') return '保存或执行中'
+  return task.status === 'SAVING' && task.projectId && task.deliveryType === 'TEXT' ? '执行中' : taskLabel[task.status]
+}
+
+export const usageLabels = {
+  UNRECORDED: '未记录', NOT_APPLICABLE: '不适用', OFF: '已关闭', PENDING: '待加载',
+  NO_MATCH: '无匹配', LOADED: '已加载', FAILED: '加载失败',
+}
+
+export const skillFailures: Record<string, string> = {
+  SKILL_UNAVAILABLE: '指定技能不可用，请核对来源及启停设置。',
+  SKILL_SELECTION_CHANGED: '指定技能发生变化，请核对后在新任务中重新选择。',
+  SKILL_LIMIT_EXCEEDED: '加载内容超过限制，请减少技能或引用。',
+  SKILL_MATCH_FAILED: '自动匹配未能完成，请手动选择技能后另发任务。',
+  SKILL_SNAPSHOT_MISSING: '原技能快照不可用，请另发新任务。',
+  SKILL_FILE_NOT_FOUND: '技能文件已不存在，请检查原目录和版本。',
+  SKILL_WRITE_UNCERTAIN: '技能写入结果不确定，请先核对本机原件，避免重复写入。',
+  SKILL_EXECUTION_UNCERTAIN: '脚本执行结果不确定，请先核对，避免重复运行。',
+}
+
+// 人工核对只关闭任务，不能替代脚本运行或原文件写回的核验。
+export function unverifiedSkill(code: string | null | undefined, steps: Pick<Step, 'kind' | 'status'>[]) {
+  return code === 'SKILL_EXECUTION_UNCERTAIN' || code === 'SKILL_WRITE_UNCERTAIN' ||
+    steps.some(step => (step.kind === 'SKILL_CHANGE' || step.kind === 'SKILL_SCRIPT') &&
+      ['PENDING_REVIEW', 'PENDING', 'RUNNING'].includes(step.status))
+}
+
+export interface TaskSkillUsage {
+  agentId: string
+  taskId: string
+  mode: 'AUTO' | 'EXPLICIT' | 'OFF' | null
+  state: keyof typeof usageLabels
+  errorCode: string | null
+  frozenAt: number | null
+  items: {
+    skillId: string, scope: SkillScope, name: string, submittedVersion: number | null, version: number | null
+    trigger: 'AUTO' | 'PICKER' | 'MENTION' | 'BOTH', round: number, status: 'LOADED' | 'FAILED'
+    loadedAt: number | null, errorCode: string | null, references: string[], sourceAvailable: boolean
+    approvalIds: string[], executionIds: string[]
+  }[]
+}
+
+// 只读任务的真实加载记录，历史技能被改名或删除后也不查询当前目录来补全。
+export async function getTaskSkills(agentId: string, taskId: string) {
+  const data = await api<TaskSkillUsage>('/api/tasks/' + encodeURIComponent(taskId) + '/skills', { agentId })
+  if (data.taskId !== taskId || data.agentId !== agentId || !Array.isArray(data.items) || !Object.hasOwn(usageLabels, data.state)) {
+    throw new Error('技能使用记录与任务不一致，请重新读取。')
+  }
+  return data
+}
+
+// 入队后同时读取三份记录。仅同一轮打开的详情抽屉复用在途请求，后续刷新始终重新读取。
+function newTaskReads(agentId: string, id: string) {
+  const { taskSkillRevision, operationRevision } = store
+  const skillRevision = skillRevisionFor(agentId)
+  const task = api<Task>('/api/tasks/' + encodeURIComponent(id), { agentId })
+  const skills = getTaskSkills(agentId, id)
+  const steps = getSteps(agentId, id)
+  return {
+    agentId, id, task,
+    // 等待任务详情期间可能已收到 SSE。子组件实际挂载时再判断能否复用各自的首轮请求。
+    get skills() {
+      return taskSkillRevision === store.taskSkillRevision && skillRevision === skillRevisionFor(agentId) ? skills : undefined
+    },
+    get steps() { return operationRevision === store.operationRevision ? steps : undefined },
+  }
+}
+let incoming: ReturnType<typeof newTaskReads> | undefined
+export function inspectNewTask(task: Pick<Task, 'agentId' | 'id'>) {
+  const reads = newTaskReads(task.agentId, task.id)
+  incoming = reads
+  // 窄屏和专注布局的抽屉可能未展开。独立查询失败不会误报为发送失败。
+  void Promise.allSettled([reads.task, reads.skills, reads.steps]).then(() => {
+    if (incoming === reads) incoming = undefined
+  })
+}
+export function takeNewTask(agentId: string, taskId: string) {
+  if (incoming?.agentId !== agentId || incoming.id !== taskId) return
+  const reads = incoming
+  incoming = undefined
+  return reads
+}
+
 export const queueReason: Record<string, string> = {
   RESTART_PAUSED: '服务重启后已暂停，可恢复排队或取消任务。',
   AGENT_BUSY: '助手正忙或有任务排在前面，请检查是否有暂停的队首任务。',
@@ -22,8 +111,8 @@ export const queueReason: Record<string, string> = {
   AUTH_REQUIRED: '请检查账号状态并完成授权。',
   USAGE_LIMIT: '等待套餐额度恢复后，再验证模型。',
   MODEL_UNAVAILABLE: '请检查账号授权和模型验证状态。',
-  WAITING_APPROVAL: '该助手有待审批的文件交付操作。',
-  SAVING: '该助手正在保存文件。',
+  WAITING_APPROVAL: '该助手有待审批的操作。',
+  SAVING: '该助手正在执行已批准的操作。',
 }
 
 export interface TaskStatistics {

@@ -4,7 +4,14 @@ import type { Task, TaskResult } from './types'
 
 type Scope = Pick<Task, 'agentId' | 'conversationId'>
 type Delta = Scope & { taskId: string, delta: string }
-type Owner = Scope & { mode: 'live' | 'snapshot' | 'finishing' | 'done' }
+type Owner = Scope & {
+  mode: 'queued' | 'live' | 'snapshot' | 'finishing' | 'done'
+  startedAt?: number | null
+  turnId?: string | null
+  // SSE 只含本轮正文，/result 则按消息顺序拼接所有轮次。
+  cumulative?: boolean
+  previous?: string
+}
 
 export const streams = reactive<Record<string, string>>({})
 const owners = reactive(new Map<string, Owner>())
@@ -13,9 +20,18 @@ function matches(owner: Scope, scope: Scope) {
   return owner.agentId === scope.agentId && owner.conversationId === scope.conversationId
 }
 
-export function outputFor(scope: Scope, taskId: string) {
+export function streamFor(scope: Scope, taskId: string) {
   const owner = owners.get(taskId)
-  return owner && matches(owner, scope) ? streams[taskId] : undefined
+  if (!owner || !matches(owner, scope)) return
+  return { ...owner, text: streams[taskId] }
+}
+
+export function outputFor(scope: Scope & Partial<Pick<Task, 'startedAt' | 'turnId'>>, taskId: string) {
+  const stream = streamFor(scope, taskId)
+  if (!stream || stream.text === undefined) return
+  if (stream.startedAt != null && scope.startedAt != null && stream.startedAt !== scope.startedAt) return
+  if (stream.turnId && scope.turnId && stream.turnId !== scope.turnId) return
+  return !stream.cumulative && stream.previous ? stream.previous + stream.text : stream.text
 }
 
 // 只在连续收到事件时拼接增量。中途进入或重连后，服务端没有提供可定位的偏移量。
@@ -51,16 +67,36 @@ export function pendingSnapshots(scope: Scope) {
 }
 
 export function trackTask(task: Task, fromStart = false) {
-  const { id, agentId, conversationId } = task
-  if (task.status === 'QUEUED' || owners.has(id)) return
-  owners.set(id, { agentId, conversationId, mode: fromStart ? 'live' : 'snapshot' })
+  const { id, agentId, conversationId, startedAt, turnId } = task
+  const old = owners.get(id)
+  if (old && !matches(old, task)) return
+  // 继续原任务会复用 ID。排队响应可能晚于启动事件，不能清掉已开始的新轮次。
+  if (task.status === 'QUEUED') {
+    if (!old || (old.mode !== 'done' && old.mode !== 'finishing')) return
+    owners.set(id, { ...old, mode: 'queued', previous: outputFor(task, id) })
+    delete streams[id]
+    return
+  }
+  if (old && old.startedAt != null && startedAt != null && startedAt < old.startedAt) return
+  const changed = old && ((startedAt != null && old.startedAt != null && startedAt > old.startedAt) ||
+    (turnId && old.turnId && turnId !== old.turnId))
+  if (old && !changed && old.mode !== 'queued') {
+    // 增量先到，或者读取详情时 turnId 尚未生成，补齐身份即可。
+    old.startedAt ??= startedAt
+    old.turnId ??= turnId
+    return
+  }
+  const previous = old?.mode === 'queued' ? old.previous : old && outputFor(old, id)
+  // 更换对象同时使上轮在途 /result 的身份校验失效。
+  owners.set(id, { agentId, conversationId, startedAt, turnId, previous, mode: fromStart ? 'live' : 'snapshot' })
+  delete streams[id]
 }
 
 // 用独立请求版本丢弃迟到的快照，终态请求发出时立即阻止旧增量覆盖结果。
 const latest = new Map<string, symbol>()
 export async function readOutput(id: string, final = false) {
   const owner = owners.get(id)
-  if (!owner || owner.mode === 'done' || (!final && owner.mode !== 'snapshot')) return
+  if (!owner || owner.mode === 'done' || owner.mode === 'queued' || (!final && owner.mode !== 'snapshot')) return
   const request = Symbol()
   latest.set(id, request)
   if (final) owner.mode = 'finishing'
@@ -68,7 +104,14 @@ export async function readOutput(id: string, final = false) {
     const result = await api<TaskResult>('/api/tasks/' + id + '/result', { agentId: owner.agentId })
     if (owners.get(id) !== owner || latest.get(id) !== request) return
     if (result.task.id !== id || !matches(owner, result.task)) throw new Error('任务与会话归属不一致')
+    if ((owner.startedAt != null && result.task.startedAt != null && result.task.startedAt !== owner.startedAt) ||
+      (owner.turnId && result.task.turnId && owner.turnId !== result.task.turnId)) {
+      owner.mode = 'snapshot'
+      return
+    }
     streams[id] = result.output
+    owner.cumulative = true
+    owner.previous = undefined
     owner.mode = activeStatus(result.task.status) ? 'snapshot' : 'done'
     return result.task
   } catch (error) {

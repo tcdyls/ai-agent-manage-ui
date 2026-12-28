@@ -4,6 +4,7 @@
   box-shadow:0 16px 90px #211f1830; overflow:hidden;
 }
 .ap-dialog[open] { display:flex; flex-direction:column }
+.ap-dialog.ap-skill { width:min(960px,calc(100vw - 32px)) }
 .ap-dialog::backdrop { background:#1d201e50 }
 .ap-line { display:flex; align-items:center; gap:10px }
 .ap-header { border-bottom:1px solid var(--line); padding:14px 18px 14px 25px }
@@ -17,6 +18,8 @@
 .ap-ok { color:var(--green) }
 .ap-warning { color:#925110 }
 .ap-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:10px }
+.ap-with-type { grid-template-columns:1fr 1fr 1.3fr }
+.ap-with-type .field { min-width:0 }
 .ap-filters .field, .ap-editor .field { font-size:13px; width:100%; line-height:1.6 }
 .ap-tabs { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:17px 0 }
 .ap-tabs button { padding:5px 10px; font-size:13px; color:var(--sub); gap:6px; border-radius:16px }
@@ -59,6 +62,29 @@
   border-radius:11px; background:var(--tint); line-height:1.85; font-family:inherit;
 }
 .ap-actions { flex-wrap:wrap; margin:16px 0 20px; justify-content:flex-end }
+.ap-project h4 { font-weight:600; margin:12px 0 6px; font-size:13px }
+.ap-step, .ap-change-status {
+  padding:10px 13px; border-radius:10px; background:var(--tint); font-size:13px; line-height:1.7;
+}
+.ap-step { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px }
+.ap-step p, .ap-change-status p { color:var(--sub); font-size:12px }
+.ap-change { padding:15px 0 5px; border-top:1px solid var(--line) }
+.ap-change-status { margin:10px 0 }
+.ap-change-status[data-status="APPLIED"] { color:#156249; background:#e5f6ed }
+.ap-change-status[data-status="FAILED"], .ap-change-status[data-status="PENDING_REVIEW"] { color:#942f20; background:#ffe9e5 }
+.ap-change-status code, .ap-git code { word-break:break-all }
+.ap-stat { display:flex; gap:14px; font-size:12px; margin:7px 0; color:#156249 }
+.ap-stat span + span { color:#942f20 }
+.ap-auto { display:flex; align-items:flex-start; gap:9px; margin-top:12px; font-size:14px; cursor:pointer }
+.ap-auto input { margin-top:3px; flex:none; accent-color:var(--deep) }
+.ap-auto small { display:block; color:var(--sub); line-height:1.65; margin-top:4px }
+.ap-project .ap-content {
+  max-height:min(45dvh,420px); overflow:auto; font:13px/1.7 Consolas,monospace; tab-size:4;
+}
+.ap-project .ap-diff { padding:8px 0 }
+.ap-diff span { display:block; min-height:1.7em; padding:0 14px }
+.ap-diff .added { background:#e5f6ed; color:#156249 }
+.ap-diff .removed { background:#ffe9e5; color:#942f20 }
 .ap-confirm { padding:14px; margin-bottom:20px; background:var(--peach); border-radius:12px }
 .ap-confirm .ap-actions { margin-bottom:0 }
 .ap-editor label { display:grid; gap:5px; min-width:0; margin-top:12px; font-size:13px }
@@ -83,10 +109,13 @@
   .ap-header { padding:10px 12px 10px 16px }
   .ap-body { padding:16px 14px }
   .ap-filters { grid-template-columns:1fr }
+  .ap-with-type { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .ap-with-type input { grid-column:1 / -1 }
+  .ap-dialog.ap-skill { width:calc(100vw - 16px) }
   .ap-item { gap:7px; padding-inline:3px }
   .ap-tabs button { padding:5px 8px }
   .ap-heading h3 { font-size:16px }
-  .ap-meta { gap:8px 12px }
+  .ap-meta { gap:8px 12px; grid-template-columns:96px minmax(0,1fr) }
   .ap-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px }
   .ap-outcome .btn { margin:8px 0 0; display:flex }
   .ap-log li { border-top:1px solid var(--line) }

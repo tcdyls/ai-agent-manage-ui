@@ -5,11 +5,12 @@ import { api } from './api'
 import { notify, refreshAuth, reload, showError, store } from './store'
 import type { AuthStatus } from './types'
 
+const emit = defineEmits<{ settings: [agentId?: string, conversationId?: string] }>()
 const descriptions: Record<AuthStatus, [string, string]> = {
   NOT_LOGGED_IN: ['连接 ChatGPT', '连接后可验证模型并发送消息。未登录时可以管理本地助手和历史会话。'],
   PLAN_DENIED: ['套餐未授权', '请重新连接有可用套餐权限的账号。'],
   UNVERIFIED: ['验证模型', '已授权。验证模型将使用一次真实推理额度。'],
-  READY: ['账号已就绪', '所有助手共享该账号的套餐额度，可以发送文本任务。'],
+  READY: ['账号已就绪', '所有助手共享该账号的套餐额度。发送前会检查所选模型是否已验证。'],
   AUTH_EXPIRED: ['授权已过期', '请使用原账号重新完成授权。'],
   USAGE_LIMIT: ['额度不足', '请在额度恢复后重新验证模型。等待任务和草稿已保留。'],
 }
@@ -33,6 +34,10 @@ function open() {
   error.value = ''
   confirmLogout.value = false
   dialog.value?.showModal()
+}
+function settings() {
+  dialog.value?.close()
+  emit('settings')
 }
 defineExpose({ open })
 
@@ -93,7 +98,7 @@ async function action(name: 'login' | 'verify' | 'logout' | 'status') {
   <dialog ref="dialog" class="account-box" aria-label="账号与授权" @close="endLogin">
     <header><strong>账号与授权</strong><button class="icon-btn" aria-label="关闭" @click="dialog?.close()"><X :size="18" /></button></header>
     <h3>ChatGPT</h3>
-    <p>{{ info[1] }}</p>
+    <p>{{ store.p5 && state === 'READY' ? '至少一个模型已通过验证。发送前请核对所选模型的验证状态。' : info[1] }}</p>
     <div class="account-flags">
       <span :class="{ ok: store.auth?.loggedIn }">{{ store.auth?.loggedIn ? '已登录' : '未登录' }}</span>
       <span :class="{ ok: store.auth?.planAuthorized }">套餐{{ store.auth?.planAuthorized ? '已授权' : '未授权' }}</span>
@@ -101,7 +106,7 @@ async function action(name: 'login' | 'verify' | 'logout' | 'status') {
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="confirmLogout">
-      <p role="alert">退出会停止旧进程并取消所有排队任务，包括重启后暂停的任务。待审批文件仍保留，不会自动保存。确认退出吗？</p>
+      <p role="alert">退出会停止旧进程并取消所有排队任务，包括重启后暂停的任务。待审批的申请仍保留，不会自动执行。确认退出吗？</p>
       <footer>
         <button class="btn" @click="confirmLogout = false">取消</button>
         <button class="btn danger" :disabled="!!busy" @click="action('logout')">确认退出</button>
@@ -117,10 +122,12 @@ async function action(name: 'login' | 'verify' | 'logout' | 'status') {
     <footer v-else>
       <button class="btn" :disabled="!!busy" @click="action('status')"><RefreshCw :size="14" />刷新状态</button>
       <button v-if="store.auth?.loggedIn" class="btn" :disabled="!!busy" @click="confirmLogout = true"><LogOut :size="14" />退出</button>
-      <button v-if="state === 'UNVERIFIED' || state === 'USAGE_LIMIT'" class="btn primary" :disabled="!!busy" @click="action('verify')">
+      <button v-if="store.p5 && (state === 'UNVERIFIED' || state === 'USAGE_LIMIT' || state === 'READY')"
+        class="btn primary" :disabled="!!busy" @click="settings">平台模型设置</button>
+      <button v-else-if="store.p5 === false && (state === 'UNVERIFIED' || state === 'USAGE_LIMIT')" class="btn primary" :disabled="!!busy" @click="action('verify')">
         {{ busy === 'verify' ? '验证中…' : '验证模型' }}
       </button>
-      <button v-else-if="state && state !== 'READY'" class="btn primary" :disabled="!!busy" @click="action('login')">
+      <button v-else-if="state && ['NOT_LOGGED_IN', 'AUTH_EXPIRED', 'PLAN_DENIED'].includes(state)" class="btn primary" :disabled="!!busy" @click="action('login')">
         {{ busy === 'login' ? '连接中…' : '连接 ChatGPT' }}
       </button>
     </footer>

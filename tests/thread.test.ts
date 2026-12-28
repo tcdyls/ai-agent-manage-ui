@@ -130,4 +130,49 @@ describe('增量与快照', () => {
     appendDelta(delta)
     expect(outputFor(scope, 't')).toBe('完整')
   })
+
+  it('原任务继续后保留前轮消息，只把新增量显示在本轮气泡，详情显示合并结果', async () => {
+    const first = { ...task, status: 'COMPLETED' as const, startedAt: 10 }
+    const next = { ...task, turnId: 'next', startedAt: 30 }
+    const history = [message('1', 'USER', '请修改'), { ...message('2', 'ASSISTANT', '第一轮'), createdAt: 20 }]
+    trackTask(first)
+    fetchMock.mockResolvedValueOnce(response({ task: first, output: '第一轮' }))
+    await readOutput('t', true)
+    trackTask({ ...first, status: 'QUEUED', startedAt: null, turnId: null })
+    expect(outputFor(scope, 't')).toBeUndefined()
+    trackTask(next, true)
+    appendDelta({ ...delta, delta: '第二轮' })
+    trackTask(next, true)
+    appendDelta({ ...delta, delta: '完成' })
+    const list = timeline(thread, history, [{ ...row, startedAt: 30 }])
+    expect(list.map(m => m.content)).toEqual(['请修改', '第一轮', '第二轮完成'])
+    expect(list.at(-1)?.id).toBe('temp-t')
+    expect(outputFor(next, 't')).toBe('第一轮第二轮完成')
+    expect(outputFor(first, 't')).toBeUndefined()
+    history.push({ ...message('3', 'ASSISTANT', '第二轮'), createdAt: 35 }, message('4', 'USER', '补充'))
+    fetchMock.mockResolvedValueOnce(response({ task: { ...next, status: 'COMPLETED' }, output: '第一轮第二轮定稿' }))
+    await readOutput('t', true)
+    const saved = timeline(thread, history, [{ ...row, startedAt: 30, status: 'COMPLETED' }])
+    expect(saved.map(m => [m.id, m.content])).toEqual([
+      ['1', '请修改'], ['2', '第一轮'], ['3', '第二轮定稿'], ['4', '补充'],
+    ])
+  })
+
+  it('自动继续时上一轮终态快照晚到不能改变新轮，重连后只展示本轮增量', async () => {
+    let complete!: (r: Response) => void
+    trackTask({ ...task, startedAt: 1 })
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { complete = resolve }))
+    const delayed = readOutput('t', true)
+    const next = { ...task, startedAt: 10, turnId: 'later' }
+    trackTask(next, true)
+    appendDelta(delta)
+    complete(response({ task: { ...task, status: 'COMPLETED', startedAt: 1 }, output: '旧内容' }))
+    await delayed
+    expect(outputFor(next, 't')).toBe('雨')
+    markDisconnected()
+    fetchMock.mockResolvedValueOnce(response({ task: next, output: '旧内容雨停' }))
+    await readOutput('t')
+    const list = timeline(thread, [message('1', 'ASSISTANT', '旧内容')], [{ ...row, startedAt: 10 }])
+    expect(list.map(m => m.content)).toEqual(['旧内容', '雨停'])
+  })
 })

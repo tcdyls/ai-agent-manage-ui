@@ -22,6 +22,8 @@ export interface Agent extends Entity {
 
 export interface Conversation extends Entity {
   agentId: string
+  projectId?: string | null
+  projectName?: string | null
   title: string
   threadId: string | null
   archived: boolean
@@ -59,10 +61,19 @@ export interface Operation {
 // 关联详情的角色取自任务或通知，不依赖当前侧栏的选中项。
 export type ResourceLink = { kind: 'event' | 'rule' | 'advice' | 'handoff', agentId: string, id: string }
 export type TaskLink = ResourceLink | { kind: 'create' | 'continue', task: Task }
-  | { kind: 'related' | 'experience', agentId: string, id: string }
+  | { kind: 'skillExecution', agentId: string, id: string }
+  | { kind: 'skill', scope: 'PUBLIC' | 'PRIVATE', agentId: string, id: string, version: number }
+  | { kind: 'related' | 'experience' | 'execution', agentId: string, id: string }
   | { kind: 'continuations', agentId: string, id: string, continuationId?: string }
 
 interface TaskBase {
+  // 历史任务可能没有快照，不能从当前会话设置倒推。
+  projectId?: string | null
+  projectName?: string | null
+  model?: string | null
+  reasoningEffort?: string | null
+  modelSource?: string | null
+  reasoningEffortSource?: string | null
   sourceType?: 'USER' | 'MONITOR' | 'HANDOFF'
   sourceId?: string | null
   deliveryType?: DeliveryType

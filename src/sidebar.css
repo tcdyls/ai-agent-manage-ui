@@ -13,6 +13,10 @@
 }
 .side-create:not(:disabled):hover { background:#fafaf8; border-color:#c4c6be }
 .side-create kbd { margin-left:auto; color:var(--muted); font:12px "Segoe UI",sans-serif }
+.side-project { display:flex; align-items:center; gap:4px; margin:0 4px 10px }
+.side-project select { font-size:13px; flex:1; padding:7px 9px; text-overflow:ellipsis; background:#ffffffb0 }
+.side-project .icon-btn { color:var(--sub) }
+.side-session span small { display:block; text-align:left; font-size:11px; font-weight:400; color:var(--muted); overflow:hidden; text-overflow:ellipsis }
 .side-section { margin:20px 0 9px; padding:0 2px 0 8px; font-size:12px; color:var(--muted) }
 .side-section span { margin-right:auto }
 .side-section .icon-btn { width:28px; height:28px }
@@ -97,5 +101,5 @@
 @media (max-height:640px) {
   .orbit-sidebar header { height:56px }
   .side-section { margin:9px 0 5px }
-  .orbit-sidebar footer { padding:5px 0 }
+  .orbit-sidebar footer { padding:5px 0; max-height:30dvh; overflow:auto; scrollbar-width:thin }
 }

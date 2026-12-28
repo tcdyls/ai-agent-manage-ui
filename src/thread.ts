@@ -1,5 +1,5 @@
 import { api } from './api'
-import { outputFor } from './streams'
+import { streamFor } from './streams'
 import type { Conversation, Message, Task, TaskPage, TaskSummary } from './types'
 
 type Thread = Pick<Conversation, 'id' | 'agentId'>
@@ -41,22 +41,42 @@ export async function runningTask(tasks: TaskSummary[]) {
     && (task.status === 'RUNNING' || task.status === 'INTERRUPTING')) return task
 }
 
-// 同一任务允许多次追加用户消息。只替换助手回复，原来的显示顺序和消息 ID 保持不变。
+// 继续原任务时 taskId 不变，但每轮会生成独立的助手消息。用户追加指令不代表轮次边界。
 export function timeline(thread: Thread, messages: Message[], tasks: TaskSummary[]) {
   const scope = { agentId: thread.agentId, conversationId: thread.id }
-  const displayed = new Set<string>()
-  const rows = messages.map(m => {
-    if (m.role === 'USER') return m
-    displayed.add(m.taskId)
-    const output = outputFor(scope, m.taskId)
-    return output === undefined ? m : { ...m, content: output }
+  const replies = new Map<string, number[]>()
+  const rows = messages.slice()
+  messages.forEach((m, index) => {
+    if (m.role !== 'ASSISTANT') return
+    const indices = replies.get(m.taskId) ?? []
+    indices.push(index)
+    replies.set(m.taskId, indices)
   })
   for (const item of tasks.slice().reverse()) {
-    if (displayed.has(item.taskId)) continue
-    const output = outputFor(scope, item.taskId)
+    const stream = streamFor(scope, item.taskId)
+    const indices = replies.get(item.taskId) ?? []
+    const last = indices.at(-1)
+    // task.started 可早于列表刷新和首次落库，旧轮消息必须保持原样。
+    const startedAt = Math.max(item.startedAt ?? 0, stream?.startedAt ?? 0)
+    const queued = stream?.mode === 'queued' || (item.status === 'QUEUED' && !stream?.startedAt)
+    const current = last !== undefined && !queued && messages[last].createdAt >= startedAt
+    let output = stream?.text
+    if (item.startedAt != null && stream?.startedAt != null && stream.startedAt < item.startedAt) output = undefined
+    if (stream?.cumulative && output) {
+      // 完整结果含所有轮次。历史与快照不一致时等待下次补查，不能把整段塞进最新气泡。
+      const previous = (current ? indices.slice(0, -1) : indices).map(i => messages[i].content).join('')
+      output = output.startsWith(previous) ? output.slice(previous.length) : undefined
+    }
+    if (current) {
+      const saved = messages[last]
+      if (output !== undefined && (stream?.mode === 'done' || output.startsWith(saved.content))) {
+        rows[last] = { ...saved, content: output }
+      }
+      continue
+    }
     if (output || ['RUNNING', 'QUEUED', 'INTERRUPTING', 'WAITING_APPROVAL', 'SAVING', 'PENDING_REVIEW', 'CANCELLED', 'FAILED', 'INTERRUPTED'].includes(item.status)) {
       rows.push({ id: 'temp-' + item.taskId, conversationId: thread.id, taskId: item.taskId,
-        createdAt: item.startedAt ?? item.createdAt, role: 'ASSISTANT', content: output ?? '' })
+        createdAt: startedAt || item.createdAt, role: 'ASSISTANT', content: output ?? '' })
     }
   }
   return rows

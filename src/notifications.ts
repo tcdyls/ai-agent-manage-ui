@@ -19,7 +19,7 @@ export const settingsLabels = {
   taskCompleted: '任务完成',
   taskFailed: '任务失败',
   taskInterrupted: '任务中断或取消（含拒绝保存）',
-  approvalRequired: '文件待审批',
+  approvalRequired: '操作待审批',
   reviewRequired: '结果待人工核对',
   authRequired: '账号授权异常或额度不足',
 }

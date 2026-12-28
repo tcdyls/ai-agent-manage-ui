@@ -3,6 +3,14 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { Activity, ArrowRightLeft, Bell, BookOpen, Brain, ChevronLeft, ChevronRight, ClipboardList, FileCheck2, PanelLeftOpen, PanelRightClose,
   PanelRightOpen, Pencil, Plus, RotateCw, X } from 'lucide-vue-next'
 import Account from './Account.vue'
+import ModelSettings from './ModelSettings.vue'
+import ProjectCenter from './ProjectCenter.vue'
+import ProjectCommands from './ProjectCommands.vue'
+import ExecutionDetail from './ExecutionDetail.vue'
+import SkillCenter from './SkillCenter.vue'
+import SkillExecutionDetail from './SkillExecutionDetail.vue'
+import './commands.css'
+import { inProject, projectTitle } from './projects'
 import ApprovalCenter from './ApprovalCenter.vue'
 import Notifications from './Notifications.vue'
 import MonitorCenter from './MonitorCenter.vue'
@@ -19,7 +27,7 @@ import TaskDetail from './TaskDetail.vue'
 import Avatar from './Avatar.vue'
 import { connect, notify, refreshAuth, refreshConversations, reload, select, showError, store, taskChanged } from './store'
 import { api, origin } from './api'
-import type { Task, TaskLink } from './types'
+import type { Conversation, Task, TaskLink } from './types'
 
 const layouts = { A: '三栏工作台', B: '任务看板', C: '专注对话' }
 type Layout = keyof typeof layouts
@@ -32,6 +40,25 @@ const narrow = matchMedia('(max-width: 1080px)')
 const rail = reactive({ A: !media.matches, B: false, C: false })
 const sidebar = ref<InstanceType<typeof Sidebar>>()
 const account = ref<InstanceType<typeof Account>>()
+const settings = ref<InstanceType<typeof ModelSettings>>()
+const projects = ref<InstanceType<typeof ProjectCenter>>()
+const commandThread = ref<Conversation>()
+const execution = ref<{ agentId: string, executionId: string }>()
+const skills = ref<InstanceType<typeof SkillCenter>>()
+const skillExecution = ref<{ agentId: string, executionId: string }>()
+function openSkillExecution(agentId: string, executionId: string) {
+  skillExecution.value = { agentId, executionId }
+}
+function openSkills(agentId?: string, id?: string, version?: number) {
+  if (media.matches) rail[layout.value] = false
+  skills.value?.open(agentId, id, version)
+}
+watch(() => store.agents, agents => {
+  if (skillExecution.value && !agents.some(a => a.id === skillExecution.value!.agentId)) skillExecution.value = undefined
+})
+function openExecution(agentId: string, executionId: string) {
+  execution.value = { agentId, executionId }
+}
 const approvals = ref<InstanceType<typeof ApprovalCenter>>()
 const notifications = ref<InstanceType<typeof Notifications>>()
 const monitors = ref<InstanceType<typeof MonitorCenter>>()
@@ -46,7 +73,8 @@ const boardChoice = ref<HTMLDialogElement>()
 const choice = ref('')
 const sessionChoice = ref('')
 const delivery = ref(textDelivery())
-const available = computed(() => (store.conversations[choice.value] || []).filter(c => !c.archived))
+const available = computed(() => (store.conversations[choice.value] || [])
+  .filter(c => !c.archived && inProject(c, store.projectFilter)))
 
 function chooseLayout(value: Layout) {
   if (layout.value === value) return
@@ -75,6 +103,10 @@ function showMemory(agentId: string) {
   inspector.value = true
   panel.value = 'memory'
 }
+function openSettings(agentId?: string, conversationId?: string) {
+  if (media.matches) rail[layout.value] = false
+  settings.value?.open(agentId, conversationId)
+}
 function detail(id: string) {
   target.value = id
   inspector.value = true
@@ -102,6 +134,9 @@ function openExperience(agentId: string, taskId?: string) {
 function openResource(link: TaskLink) {
   if (media.matches) rail[layout.value] = false
   switch (link.kind) {
+    case 'skillExecution': return openSkillExecution(link.agentId, link.id)
+    case 'skill': return openSkills(link.scope === 'PRIVATE' ? link.agentId : undefined, link.id, link.version)
+    case 'execution': return openExecution(link.agentId, link.id)
     case 'experience': return openExperience(link.agentId, link.id)
     case 'continue': return continuations.value?.create(link.task)
     case 'continuations': return continuations.value?.related(link.agentId, link.id, link.continuationId)
@@ -190,7 +225,8 @@ onBeforeUnmount(() => {
   <div class="workspace" :class="{ focus: layout === 'C' }">
     <button v-if="rail[layout]" class="rail-shade shade" aria-label="关闭侧栏" @click="rail[layout] = false"></button>
     <aside v-show="rail[layout]" class="rail">
-      <Sidebar ref="sidebar" @hide="rail[layout] = false" @picked="picked" @memory="showMemory"
+      <Sidebar ref="sidebar" :visible="rail[layout]" @hide="rail[layout] = false" @picked="picked" @memory="showMemory"
+        @projects="projects?.open()" @settings="openSettings" @skills="openSkills" @task="inspectTask"
         @approvals="openApprovals()" @notifications="openNotifications" @center="openCenter" @experience="openExperience"/>
     </aside>
     <main class="space">
@@ -206,7 +242,7 @@ onBeforeUnmount(() => {
         <button class="connection" :class="{ connected: store.online }" :title="origin + ' · 点击重新同步'" @click="reload">
           <i></i><span>{{ store.online ? '实时连接' : '连接恢复中' }}</span>
         </button>
-        <Account ref="account"/>
+        <Account ref="account" @settings="openSettings"/>
         <button class="icon-btn" title="监控中心" aria-label="监控中心" @click="openCenter('monitor')"><Activity :size="18"/></button>
         <button class="icon-btn" title="角色交接" aria-label="角色交接" @click="openCenter('handoff')"><ArrowRightLeft :size="18"/></button>
         <button class="icon-btn counter" :title="'审批与文件 · ' + store.approvalCount + ' 待审批'" aria-label="审批与文件" @click="openApprovals()">
@@ -223,6 +259,12 @@ onBeforeUnmount(() => {
       <div v-if="store.connectionError" role="alert" class="server-error">
         <span>{{ store.connectionError }} · {{ origin }}</span><button class="btn" @click="reload"><RotateCw :size="14"/>重新连接</button>
       </div>
+      <div v-if="store.projectError && !store.connectionError" role="alert" class="server-error">
+        <span>无法核实本机项目。{{ store.projectError }}</span><button class="btn" @click="reload">重新同步</button>
+      </div>
+      <div v-if="store.skillError && !store.connectionError" role="alert" class="server-error">
+        <span>无法核对 Skills 能力。{{ store.skillError }}</span><button class="btn" @click="reload">重新同步</button>
+      </div>
       <div v-if="store.loading" class="empty">正在连接本机服务…</div>
       <div v-else-if="!store.currentAgent" class="empty">
         <h1>{{ store.connectionError ? '本机服务未连接' : '暂无智能体' }}</h1>
@@ -232,6 +274,7 @@ onBeforeUnmount(() => {
       <Board v-else-if="layout === 'B'" @open="openTask" @create="createTask" @approval="openApprovals" @resource="openResource" />
       <div v-else class="columns">
         <Chat :key="store.agentId + '/' + store.conversationId" :agent="store.currentAgent"
+          @settings="openSettings" @commands="commandThread = $event" @skills="openSkills"
           :conversation="store.currentConversation" :target="target"
           @create="sidebar?.newConversation(store.agentId)" @auth="account?.open()"
           @memory="showMemory(store.agentId)" @toggle-rail="rail[layout] = !rail[layout]"
@@ -252,6 +295,8 @@ onBeforeUnmount(() => {
               <button class="icon-btn" title="编辑智能体" aria-label="编辑智能体" @click="sidebar?.editAgent(store.agentId)"><Pencil :size="15"/></button>
               <p>{{ store.currentAgent.prompt }}</p>
               <button class="btn" @click="openExperience(store.agentId)"><BookOpen :size="15"/>长期经验</button>
+              <button v-if="store.p7" class="btn" @click="openSkills(store.agentId)">Skills 管理</button>
+              <button v-if="store.p5" class="btn" @click="openSettings(store.agentId)">模型设置</button>
             </div>
             <div class="memory-area"><Memory :key="store.agentId" :agent-id="store.agentId"/></div>
           </template>
@@ -264,7 +309,15 @@ onBeforeUnmount(() => {
         :class="{ chosen: layout === id }" @click="chooseLayout(id)"><b>{{ id }}</b>{{ layouts[id] }}</button>
       <button class="arr" aria-label="下一种布局" @click="step(1)"><ChevronRight :size="15"/></button>
     </nav>
-    <ApprovalCenter ref="approvals" @task="inspectTask"/>
+    <ApprovalCenter ref="approvals" @task="inspectTask" @execution="openExecution" @skill="openSkills" @skill-execution="openSkillExecution"/>
+    <SkillCenter ref="skills" @task="inspectTask" @execution="openSkillExecution"/>
+    <SkillExecutionDetail v-if="skillExecution" :key="skillExecution.agentId + '/' + skillExecution.executionId"
+      v-bind="skillExecution" @close="skillExecution = undefined"/>
+    <ProjectCommands v-if="commandThread" :conversation="commandThread" @close="commandThread = undefined"
+      @approval="openApprovals" @execution="openExecution"/>
+    <ExecutionDetail v-if="execution" :key="execution.executionId" v-bind="execution" @close="execution = undefined"/>
+    <ProjectCenter v-if="store.p5" ref="projects"/>
+    <ModelSettings ref="settings"/>
     <Notifications ref="notifications" @approval="openApprovals" @task="inspectTask" @account="openAccount" @resource="openResource"/>
     <MonitorCenter ref="monitors" @task="inspectTask" @experience="openExperience"/>
     <HandoffCenter ref="handoffs" @task="inspectTask"/>
@@ -278,10 +331,11 @@ onBeforeUnmount(() => {
         </select></label>
         <label>会话<select v-model="sessionChoice" class="field" @change="loadDelivery">
           <option value="">新建会话</option>
-          <option v-for="c in available" :key="c.id" :value="c.id">{{ c.title }}</option>
+          <option v-for="c in available" :key="c.id" :value="c.id">{{ c.title }}{{ store.p5 ? ' · ' + projectTitle(c) : '' }}</option>
         </select></label>
         <div>交付方式<DeliveryField v-model="delivery" /></div>
-        <p>进入会话后输入任务。模型、推理强度与权限由后端管理，暂不可切换。</p>
+        <p v-if="store.p5">进入会话后可为本次任务选择模型和推理强度。更换项目请新建会话。</p>
+        <p v-else>进入会话后输入任务，使用后端默认设置。</p>
         <footer><button type="button" class="btn" @click="boardChoice?.close()">取消</button>
           <button class="btn primary" :disabled="!!fileError(delivery.deliveryType, delivery.fileName)">继续</button>
         </footer>

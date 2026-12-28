@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, RefreshCw, X } from '
 import { ApiError } from './api'
 import { deliveryLabels, textDelivery } from './delivery'
 import DeliveryField from './DeliveryField.vue'
+import { modelName, useDerivedModel } from './models'
+import ModelVerify from './ModelVerify.vue'
 import {
   confirmHandoff, getHandoff, handoffError, listHandoffs, materialLabels, previewHandoff,
   type HandoffDetail, type HandoffDraft, type HandoffItem, type HandoffPage, type HandoffPreview, type HandoffScope,
@@ -28,6 +30,7 @@ const detail = shallowRef<HandoffDetail>()
 const source = shallowRef<Task>()
 const draft = ref<HandoffDraft>()
 const preview = shallowRef<HandoffPreview>()
+const { effective: targetModel, issue: modelIssue } = useDerivedModel(() => preview.value?.targetAgentId)
 const shown = computed(() => preview.value || detail.value)
 const title = computed(() => preview.value ? '交接预览' : source.value ? '发起交接' : selected.value
   ? '交接详情' : scope.value ? '任务交接记录' : '交接记录')
@@ -156,7 +159,7 @@ function edit() {
 
 async function submit() {
   const item = preview.value
-  if (!item || busy.value || validation.value || store.auth?.status !== 'READY') return
+  if (!item || busy.value || validation.value || modelIssue.value || store.auth?.status !== 'READY') return
   if (item.expiresAt <= Date.now()) {
     edit()
     error.value = '预览已过期，请重新预览。'
@@ -275,10 +278,12 @@ onBeforeUnmount(reset)
           <p v-if="!seconds" class="ap-warning">预览已过期，请返回修改后重新预览。</p>
           <p v-else class="ap-note">预览剩余 {{ Math.floor(seconds / 60) }} 分 {{ seconds % 60 }} 秒</p>
           <p v-if="validation" class="ap-warning">{{ validation }}</p>
-          <p v-else-if="store.auth?.status !== 'READY'" class="ap-warning">请在账号就绪后确认交接。</p>
+          <p v-else-if="modelIssue || store.auth?.status !== 'READY'" class="ap-warning">{{ modelIssue || '请在账号就绪后确认交接。' }}</p>
+          <ModelVerify v-if="modelIssue" :model="targetModel?.model" :effort="targetModel?.reasoningEffort" />
+          <p v-if="targetModel" class="ap-note">目标智能体将使用 {{ modelName(targetModel.model) }}{{ targetModel.reasoningEffort ? ' · ' + targetModel.reasoningEffort : '' }}，不会继承来源项目的访问权。</p>
           <div class="ap-line ap-actions">
             <button class="btn" :disabled="busy" @click="edit">返回修改</button>
-            <button class="btn primary" :disabled="busy || !seconds || !!validation || store.auth?.status !== 'READY'" @click="submit">
+            <button class="btn primary" :disabled="busy || !seconds || !!validation || !!modelIssue || store.auth?.status !== 'READY'" @click="submit">
               {{ busy ? '正在确认…' : '确认交接' }}
             </button>
           </div>

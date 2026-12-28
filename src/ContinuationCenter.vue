@@ -9,6 +9,8 @@ import {
 } from './continuations'
 import { deliveryLabels, textDelivery } from './delivery'
 import DeliveryField from './DeliveryField.vue'
+import { modelName, useDerivedModel } from './models'
+import ModelVerify from './ModelVerify.vue'
 import { refreshConversations, showError, store } from './store'
 import { taskLabel, taskTime } from './tasks'
 import type { Task } from './types'
@@ -32,6 +34,7 @@ const validation = computed(() => {
 })
 const preview = shallowRef<Awaited<ReturnType<typeof previewContinuation>>>()
 const item = computed(() => preview.value?.item)
+const { effective: targetModel, issue: modelIssue } = useDerivedModel(() => item.value?.agentId)
 const now = ref(Date.now())
 const seconds = computed(() => item.value ? Math.max(0, Math.ceil((item.value.expiresAt - now.value) / 1000)) : 0)
 const list = shallowRef<ContinuationPage>()
@@ -175,7 +178,7 @@ function edit() {
 
 async function submit() {
   const viewed = item.value
-  if (!viewed || busy.value || loading.value || validation.value || store.auth?.status !== 'READY') return
+  if (!viewed || busy.value || loading.value || validation.value || modelIssue.value || store.auth?.status !== 'READY') return
   if (!(viewed.expiresAt > Date.now())) {
     edit()
     notice.value = '续接预览已过期，请重新预览。'
@@ -251,10 +254,12 @@ onBeforeUnmount(reset)
         <p v-if="seconds" class="ap-note">预览剩余 {{ Math.floor(seconds / 60) }} 分 {{ seconds % 60 }} 秒</p>
         <p v-else class="ap-warning">预览已过期，请返回修改并重新预览。</p>
         <p v-if="validation" class="ap-warning">{{ validation }}</p>
-        <p v-else-if="store.auth?.status !== 'READY'" class="ap-warning">账号就绪后才可确认续接。</p>
+        <p v-else-if="modelIssue || store.auth?.status !== 'READY'" class="ap-warning">{{ modelIssue || '账号就绪后才可确认续接。' }}</p>
+        <ModelVerify v-if="modelIssue" :model="targetModel?.model" :effort="targetModel?.reasoningEffort" />
+        <p v-if="targetModel" class="ap-note">新会话将使用 {{ modelName(targetModel.model) }}{{ targetModel.reasoningEffort ? ' · ' + targetModel.reasoningEffort : '' }}，不会继承来源项目的访问权。</p>
         <div class="ap-line ap-actions">
           <button class="btn" :disabled="busy" @click="edit">返回修改</button>
-          <button class="btn primary" :disabled="busy || loading || !seconds || !!validation || store.auth?.status !== 'READY'" @click="submit">
+          <button class="btn primary" :disabled="busy || loading || !seconds || !!validation || !!modelIssue || store.auth?.status !== 'READY'" @click="submit">
             {{ busy ? '正在确认…' : '确认续接' }}
           </button>
         </div>

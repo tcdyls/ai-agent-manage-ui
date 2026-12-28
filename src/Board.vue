@@ -5,10 +5,12 @@ import {
 } from 'lucide-vue-next'
 import Avatar from './Avatar.vue'
 import TaskDetail from './TaskDetail.vue'
+import { modelName } from './models'
+import { projectTitle } from './projects'
 import { deliveryLabels } from './delivery'
 import { api } from './api'
 import { store, taskChanged } from './store'
-import { queueReason, sourceLabel, taskLabel, taskLanes, taskQuery, taskTime, type TaskFilters, type TaskStatistics } from './tasks'
+import { queueReason, sourceLabel, taskLabel, taskLanes, taskQuery, taskStatusText, taskTime, type TaskFilters, type TaskStatistics } from './tasks'
 import type { TaskLink, TaskPage, TaskStatus, TaskSummary } from './types'
 import './tasks.css'
 
@@ -35,7 +37,7 @@ const labels = computed(() => Object.fromEntries(store.agents.map(a => {
 const conversations = computed(() =>
   store.agents.filter(a => !filters.agentId || filters.agentId === a.id)
     .flatMap(a => (store.conversations[a.id] || []).map(c => ({
-      id: c.id, label: (filters.agentId ? '' : labels.value[a.id] + ' · ') + c.title + (c.archived ? '（已归档）' : ''),
+      id: c.id, label: (filters.agentId ? '' : labels.value[a.id] + ' · ') + c.title + (c.projectId ? ' · ' + projectTitle(c) : '') + (c.archived ? '（已归档）' : ''),
     }))))
 const statuses = Object.keys(taskLabel) as TaskStatus[]
 const page = ref(1)
@@ -167,7 +169,7 @@ function openResource(link: TaskLink) {
         </div>
         <div class="tb-statuses" aria-label="按状态筛选，可多选">
           <label v-for="status in statuses" :key="status">
-            <input v-model="filters.status" type="checkbox" :value="status" />{{ taskLabel[status] }}
+            <input v-model="filters.status" type="checkbox" :value="status" />{{ store.p5 && status === 'SAVING' ? '保存或执行中' : taskLabel[status] }}
           </label>
         </div>
       </div>
@@ -195,6 +197,7 @@ function openResource(link: TaskLink) {
               <span>
                 <strong class="tb-title">{{ item.goal }}</strong>
                 <span class="tb-sub"><b v-if="sourceLabel(item)" class="tb-origin">{{ sourceLabel(item) }}</b>{{ item.conversationTitle }}</span>
+                <span v-if="store.p5" class="tb-summary">{{ item.projectName || (item.projectId ? '原项目' : '无项目') }} · {{ item.model ? modelName(item.model) : '模型未记录' }} · {{ item.reasoningEffort || (item.model ? '强度未指定' : '强度未记录') }}</span>
                 <span v-if="item.fileName" class="tb-summary">{{ deliveryLabels[item.deliveryType || 'TEXT'] }} · {{ item.fileName }}</span>
                 <span v-if="item.progress" class="tb-summary">{{ item.progress }}</span>
                 <span v-if="item.status === 'QUEUED'" class="tb-summary">
@@ -202,7 +205,7 @@ function openResource(link: TaskLink) {
                 </span>
               </span>
               <span class="tb-footer" :data-task-status="item.status">
-                {{ taskLabel[item.status] }}{{ item.agentQueuePosition ? ' · 第 ' + item.agentQueuePosition + ' 位' : '' }}
+                {{ taskStatusText(item, !!store.p7) }}{{ item.agentQueuePosition ? ' · 第 ' + item.agentQueuePosition + ' 位' : '' }}
                 <ArrowRight :size="16" />
               </span>
             </button>

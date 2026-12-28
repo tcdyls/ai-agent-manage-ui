@@ -1,0 +1,91 @@
+.sf-editor,.sf-content { display:flex; flex:1; flex-direction:column; min-width:0; min-height:0; overflow:hidden }
+.sf-editor { container-type:inline-size; background:white; color:var(--ink); font-size:13px }
+.sf-tools,.sf-tree-tools,.sf-path,.sf-switch,.sf-foot,.sf-tree-row,.sf-change { display:flex; align-items:center; gap:8px }
+.sf-tools { padding:10px 18px; border-bottom:1px solid var(--line); flex-wrap:wrap }
+.sf-tools strong { font-size:15px }
+.sf-tools span { font-size:12px; color:var(--deep) }
+.sf-tools input { margin-right:5px; accent-color:var(--accent) }
+.sf-spacer { flex:1 }
+.sf-editor .btn { height:33px; padding:0 11px }
+.sf-tools small,.sf-foot,.sf-status,.sf-diff small,.sf-meta p,.sf-attachment p,.sf-tree-tools { color:var(--muted) }
+.sf-notice,.sf-status { padding:8px 18px; overflow-wrap:anywhere; max-height:18dvh; overflow:auto; flex:none }
+.sf-notice { background:#fff4e9; color:#8c411c; line-height:1.7 }
+.sf-notice .btn { margin-left:8px; height:28px }
+.sf-review { min-height:0; overflow:auto; padding:20px; overflow-wrap:anywhere }
+.sf-review p { margin:8px 0 14px; color:var(--sub) }
+.sf-review label { display:flex; align-items:center; gap:12px; margin-bottom:12px }
+.sf-grid { display:flex; min-height:0; flex:1 }
+.sf-tree { width:clamp(210px,22%,298px); min-height:0; overflow:auto; background:#f8f8f6; border-right:1px solid var(--line); padding:0 9px 12px }
+.sf-tree-tools { position:sticky; z-index:1; top:0; padding:7px 4px; background:#f8f8f6; gap:2px }
+.sf-tree-tools strong { padding-left:6px; margin-right:auto; font-weight:500 }
+.sf-tree-tools .icon-btn { width:29px }
+.sf-tree-tools .icon-btn:hover,.sf-tree-row:hover { background:#ecece8 }
+.sf-tree-row { gap:0; border-radius:8px; padding-right:3px }
+.sf-tree-row > button:first-child { flex:1; min-width:0; height:34px; justify-content:flex-start; gap:5px; padding:0 4px }
+.sf-tree-row button[aria-expanded=false] svg:first-child { transform:rotate(-90deg) }
+.sf-tree-row span,.sf-path strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.sf-tree-row i { width:6px; height:6px; background:var(--accent); border-radius:50%; flex:none }
+.sf-tree-row .icon-btn { width:24px; height:26px }
+.sf-tree-row.sf-selected { color:var(--deep); background:var(--peach) }
+@media (hover:hover) { .sf-tree-row:not(:hover):not(:focus-within):not(.sf-selected) .icon-btn { opacity:0 } }
+.sf-tree-form { display:grid; gap:8px; padding:10px; border-radius:9px; border:1px solid var(--line); background:white; margin:4px 0 8px; overflow-wrap:anywhere }
+.sf-tree-form small,.sf-markdown .sf-missing { color:#ac3522 }
+.sf-tree-form div { display:flex; gap:5px; flex-wrap:wrap }
+.sf-folder,.sf-presets button { color:var(--deep); font-size:12px; padding:3px; overflow-wrap:anywhere }
+.sf-folder { margin:0 0 5px 7px }
+.sf-path { padding:6px 15px; border-bottom:1px solid var(--line); min-height:46px }
+.sf-path strong { flex:1; font-weight:500 }
+.sf-toggle { display:none }
+.sf-switch { width:fit-content; background:var(--tint); border-radius:9px; padding:3px; gap:2px; flex:none }
+.sf-switch button { padding:3px 10px; font-size:12px; color:var(--sub); border-radius:7px }
+.sf-switch button[aria-pressed=true] { background:white; color:var(--ink); box-shadow:0 1px 3px #20241b20 }
+.sf-header,.sf-meta { padding:12px 18px; border-bottom:1px solid var(--line) }
+.sf-meta { overflow:auto; max-height:24dvh; overflow-wrap:anywhere }
+.sf-meta p { white-space:pre-wrap }
+.sf-header { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:14px }
+.sf-header label { display:flex; align-items:center; gap:7px; color:var(--sub) }
+.sf-header .field { flex:1; padding:7px 9px; color:var(--ink); min-height:37px; max-height:100px; field-sizing:content }
+.sf-code,.sf-preview { flex:1; min-height:0; overflow:auto; padding:16px 20px; overflow-wrap:anywhere }
+.sf-code { display:block; width:100%; border:0; font:14px/1.75 Consolas,"Microsoft YaHei UI",monospace; tab-size:4 }
+.sf-code:focus-visible { outline:1px solid #df986a; outline-offset:-1px }
+.sf-preview pre,.sf-lines,.sf-pair pre { white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.75 Consolas,"Microsoft YaHei UI",monospace }
+.sf-attachment { display:grid; gap:8px; justify-items:center; padding:30px 8px; text-align:center }
+.sf-attachment img { max-width:100%; max-height:48dvh; object-fit:contain }
+.sf-markdown { max-width:840px; margin:auto; font-size:14px; line-height:1.8 }
+.sf-markdown h1,.sf-markdown h2,.sf-markdown h3,.sf-markdown p,.sf-markdown ol,.sf-markdown ul { margin:0 0 12px }
+.sf-markdown pre,.sf-markdown code { background:var(--tint); padding:2px 5px; border-radius:5px }
+.sf-markdown pre { padding:12px 14px }
+.sf-markdown blockquote { border-left:3px solid var(--line); margin:10px 0; padding-left:12px; color:var(--sub) }
+.sf-markdown table { border-collapse:collapse }
+.sf-markdown th,.sf-markdown td { padding:5px 9px; border:1px solid var(--line) }
+.sf-markdown [data-skill-file] { color:var(--deep); cursor:pointer; text-decoration:underline }
+.sf-foot { padding:6px 18px; justify-content:space-between; border-top:1px solid var(--line); font-size:12px }
+.sf-diff { min-width:0; overflow-wrap:anywhere; font-size:13px; padding:5px 0 10px }
+.sf-change { width:100%; text-align:left; min-height:38px; padding:7px; border-top:1px solid var(--line); border-radius:0; color:var(--ink) }
+.sf-change:hover { background:var(--tint) }
+.sf-change strong { min-width:0; overflow-wrap:anywhere; flex:1; font-weight:500 }
+.sf-change span,.sf-change small { flex:none; font-size:12px }
+.sf-change[aria-expanded=false] svg { transform:rotate(-90deg) }
+.sf-change [data-change=ADD] { color:var(--green) }
+.sf-change [data-change=DELETE] { color:#a1372a }
+.sf-diff .sf-switch { margin:4px 0 10px }
+.sf-lines,.sf-pair { border:1px solid var(--line); border-radius:10px; margin:0 0 14px }
+.sf-lines { max-height:48dvh; overflow:auto }
+.sf-lines span { display:block; padding:0 12px 0 32px; position:relative; min-height:1.75em }
+.sf-lines i { position:absolute; left:11px; font-style:normal; user-select:none }
+.sf-add { color:#145a42; background:#e2f7ed }
+.sf-remove { color:#992f21; background:#ffe9e5 }
+.sf-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr)); gap:1px; overflow:hidden; background:var(--line) }
+.sf-pair > div { padding:12px; background:var(--tint); overflow-wrap:anywhere; min-width:0 }
+.sf-pair pre { max-height:48dvh; overflow:auto; margin:6px 0 0 }
+@container (max-width:720px) {
+  .sf-grid { position:relative }
+  .sf-tree { display:none }
+  .sf-toggle { display:inline-flex }
+  .sf-grid.sf-show-tree .sf-tree { display:block; position:absolute; inset:46px auto 0 0; width:min(290px,94%); z-index:2; box-shadow:8px 0 20px #191c1712 }
+  .sf-tools,.sf-path,.sf-header,.sf-foot { padding:6px 9px; gap:5px }
+  .sf-tools strong { font-size:14px }
+  .sf-tools .btn { padding:0 8px; font-size:12px }
+  .sf-header { grid-template-columns:1fr }
+  .sf-code,.sf-preview { padding:12px }
+}
